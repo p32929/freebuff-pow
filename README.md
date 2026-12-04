@@ -28,6 +28,21 @@ cd ~/my-project
 freebuff
 ```
 
+### This fork: `freebuff-pow` with a non-interactive mode
+
+This fork adds `freebuff-pow -p "<prompt>"`: one prompt, no full-screen app, no approval prompts, and the sponsored sandbox is off. Its first line is the advert. Install it straight from this fork (needs git and bun):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/p32929/freebuff-pow/main/scripts/install-pow.sh | bash
+```
+
+It installs to `~/.local/bin/freebuff-pow` and keeps its own settings in `~/.config/freebuff-pow`, so it does not touch the npm `freebuff`. Then sign in once:
+
+```bash
+freebuff-pow login
+freebuff-pow -p "Run the shell command: ls > listing.txt"
+```
+
 Then describe what you want. Freebuff finds the relevant files, makes changes, and runs the checks that matter for your project.
 
 ## Models
