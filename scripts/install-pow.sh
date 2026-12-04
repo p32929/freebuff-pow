@@ -31,6 +31,9 @@ export NEXT_PUBLIC_WEB_PORT=3000
 bun freebuff/cli/build.ts "0.0.0-pow.$(git rev-parse --short HEAD)"
 
 mkdir -p "$bin"
-printf '#!/bin/sh\nexec "%s/cli/bin/freebuff" "$@"\n' "$dir" > "$bin/freebuff-pow"
+# Its own settings and sign-in: a locally built binary keeps its token in
+# the credentials file, where the npm freebuff keeps it in the Keychain, so
+# sharing ~/.config/manicode would have each undo the other's sign-in.
+printf '#!/bin/sh\n: "${FREEBUFF_CONFIG_DIR:=$HOME/.config/freebuff-pow}"\nexport FREEBUFF_CONFIG_DIR\nexec "%s/cli/bin/freebuff" "$@"\n' "$dir" > "$bin/freebuff-pow"
 chmod +x "$bin/freebuff-pow"
-echo "Installed: $bin/freebuff-pow"
+echo "Installed: $bin/freebuff-pow (sign in once with: freebuff-pow login)"
