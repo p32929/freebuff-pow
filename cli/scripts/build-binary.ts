@@ -149,7 +149,8 @@ async function main() {
 
   // Ensure SDK assets exist before compiling the CLI
   log('Building SDK dependencies...')
-  runCommand('bun', ['run', '--cwd', '../sdk', 'build'], {
+  // The binary needs the SDK's assets, not its type declarations.
+  runCommand('bun', ['run', '--cwd', '../sdk', 'build', '--no-types'], {
     cwd: cliRoot,
     env: process.env,
   })

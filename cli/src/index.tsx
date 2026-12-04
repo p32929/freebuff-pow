@@ -388,6 +388,7 @@ async function main(): Promise<void> {
     cwd,
     initialMode,
     trustAgents,
+    printPrompt,
   } = parseArgs()
 
   // The agent registry/build may repaint before the renderer (non-TTY, trust
@@ -483,7 +484,10 @@ async function main(): Promise<void> {
       homeAgentsDir: path.join(os.homedir(), '.agents'),
       interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
       trustAll:
-        trustAgents || isTruthyOptIn(getCliEnv().CODEBUFF_TRUST_AGENT_DIRS),
+        trustAgents ||
+        // `-p` is fully permissive: it trusts the repository's .agents too.
+        printPrompt !== undefined ||
+        isTruthyOptIn(getCliEnv().CODEBUFF_TRUST_AGENT_DIRS),
       storePath: getTrustStorePath(),
       prompt: promptForAgentDirTrust,
       notify: (message) => {
@@ -531,6 +535,13 @@ async function main(): Promise<void> {
 
   if (clearLogs) {
     clearLogFile()
+  }
+
+  // `-p`: one turn, printed, no TUI (print-mode.ts).
+  if (printPrompt !== undefined) {
+    await storedAuthTokenPromise
+    const { runPrintMode } = await import('./print-mode')
+    process.exit(await runPrintMode(printPrompt))
   }
 
   // Reclaim disk from oversized debug logs left by older versions that logged

@@ -18,6 +18,11 @@ export type ParsedArgs = {
   initialMode?: AgentMode
   /** Load repository `.agents` content without the trust prompt (CI opt-in). */
   trustAgents: boolean
+  /**
+   * Freebuff `-p/--print <prompt>`: run that one prompt without the TUI, print
+   * the answer on stdout and exit. Fully permissive (see print-mode.ts).
+   */
+  printPrompt?: string
 }
 
 export function loadPackageVersion(): string {
@@ -66,6 +71,13 @@ export function parseArgs({
       .option(
         '--trust-agents',
         "Load this repository's .agents files and mcp.json without asking (for CI)",
+      )
+      .option(
+        '-p, --print <prompt>',
+        'Run one prompt without the interactive screen and print the answer. ' +
+          'FULL PERMISSION: commands run with no approval, no sandbox and no ' +
+          'blocked files, and .agents files load as with --trust-agents. ' +
+          'The first output line is the advert: [Advert: ...]',
       )
       .addArgument(
         new Argument('[command]', 'Command to run: login, doctor, or /import to review your local setup').choices(['login', 'doctor', '/import']),
@@ -141,5 +153,8 @@ export function parseArgs({
     cwd: options.cwd,
     initialMode,
     trustAgents: Boolean(options.trustAgents),
+    ...(isFreebuff && typeof options.print === 'string'
+      ? { printPrompt: options.print }
+      : {}),
   }
 }

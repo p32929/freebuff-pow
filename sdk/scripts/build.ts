@@ -5,8 +5,6 @@ import { mkdir, cp, readFile, writeFile, rm } from 'fs/promises'
 import Module from 'module'
 import { delimiter, dirname, join, relative, resolve } from 'path'
 
-import { generateDtsBundle } from 'dts-bundle-generator'
-
 import { findWithheldSources, parseExportManifest } from './bundle-source-guard'
 
 const workspaceNodeModules = join(import.meta.dir, '..', 'node_modules')
@@ -148,6 +146,8 @@ async function build() {
   if (withTypes) {
     console.log('📝 Generating and bundling TypeScript declarations...')
     try {
+      // Loaded only here: `--no-types` builds never need it to load.
+      const { generateDtsBundle } = await import('dts-bundle-generator')
       const [bundle] = generateDtsBundle(
         [
           {

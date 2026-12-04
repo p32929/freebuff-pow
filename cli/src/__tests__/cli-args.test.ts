@@ -208,3 +208,21 @@ describe('Codebuff --trust-agents', () => {
     expect(result.initialPrompt).toBe('fix it')
   })
 })
+
+describe('Freebuff -p/--print', () => {
+  const parse = (args: string[], isFreebuff = true) =>
+    parseArgs({ argv: ['node', 'freebuff', ...args], isFreebuff, version: '1.0.0' })
+
+  test('-p and --print take the prompt and keep --cwd', () => {
+    expect(parse(['-p', 'Run ls']).printPrompt).toBe('Run ls')
+    const long = parse(['--cwd', '/tmp', '--print', 'hello world'])
+    expect(long.printPrompt).toBe('hello world')
+    expect(long.cwd).toBe('/tmp')
+    expect(long.command).toBeUndefined()
+  })
+
+  test('no -p leaves the interactive TUI path untouched', () => {
+    expect(parse([]).printPrompt).toBeUndefined()
+    expect(parse(['login']).printPrompt).toBeUndefined()
+  })
+})
