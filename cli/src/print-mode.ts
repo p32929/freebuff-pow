@@ -166,7 +166,10 @@ export async function runPrintMode(prompt: string): Promise<number> {
 
   const token = getAuthToken()
   if (!token) {
-    return fail('Not logged in. Run `freebuff login` first (or set CODEBUFF_API_KEY).')
+    return fail(
+      'Not logged in. Run this binary with `login` first (`freebuff-pow login` ' +
+        'when installed by scripts/install-pow.sh), or set CODEBUFF_API_KEY.',
+    )
   }
 
   let instanceId: string
