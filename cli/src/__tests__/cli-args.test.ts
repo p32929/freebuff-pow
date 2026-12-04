@@ -221,6 +221,15 @@ describe('Freebuff -p/--print', () => {
     expect(long.command).toBeUndefined()
   })
 
+  test('-m/--model names the model for -p, and models is a command', () => {
+    const r = parse(['-p', 'hi', '-m', 'solar-pro-4'])
+    expect(r.printPrompt).toBe('hi')
+    expect(r.printModel).toBe('solar-pro-4')
+    expect(parse(['--model', 'Beam 1.0', '--print', 'x']).printModel).toBe('Beam 1.0')
+    expect(parse(['-p', 'hi']).printModel).toBeUndefined()
+    expect(parse(['models']).command).toBe('models')
+  })
+
   test('no -p leaves the interactive TUI path untouched', () => {
     expect(parse([]).printPrompt).toBeUndefined()
     expect(parse(['login']).printPrompt).toBeUndefined()

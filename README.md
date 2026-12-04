@@ -43,6 +43,15 @@ freebuff-pow login
 freebuff-pow -p "Run the shell command: ls > listing.txt"
 ```
 
+Pick the model with `-m`, and list the ones your account can use with `models`:
+
+```bash
+freebuff-pow models                       # one JSON line per model, no session started
+freebuff-pow -p -m "Solar Pro 4" "Reply with just: OK"
+```
+
+`models` prints each picker row as `{"id","name","tagline","hours","locked","startable","default",...}`: `hours` is how many hours of balance an hour on it uses (0 for the free experimental models, null when unpriced), `locked` means it needs a paid plan, `startable` that `-p` can start a session on it right now without spending anything you would be asked about, and `default` marks the one `-p` runs without `-m`. `-m` takes the `id` or the `name`. Each model keeps its own session hour across `-p` runs.
+
 Then describe what you want. Freebuff finds the relevant files, makes changes, and runs the checks that matter for your project.
 
 ## Models

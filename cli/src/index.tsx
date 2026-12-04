@@ -389,6 +389,7 @@ async function main(): Promise<void> {
     initialMode,
     trustAgents,
     printPrompt,
+    printModel,
   } = parseArgs()
 
   // The agent registry/build may repaint before the renderer (non-TTY, trust
@@ -537,11 +538,15 @@ async function main(): Promise<void> {
     clearLogFile()
   }
 
-  // `-p`: one turn, printed, no TUI (print-mode.ts).
-  if (printPrompt !== undefined) {
+  // `-p`: one turn, printed, no TUI (print-mode.ts). `models`: its rows.
+  if (printPrompt !== undefined || command === 'models') {
     await storedAuthTokenPromise
-    const { runPrintMode } = await import('./print-mode')
-    process.exit(await runPrintMode(printPrompt))
+    const { runPrintMode, runPrintModels } = await import('./print-mode')
+    process.exit(
+      printPrompt !== undefined
+        ? await runPrintMode(printPrompt, printModel)
+        : await runPrintModels(),
+    )
   }
 
   // Reclaim disk from oversized debug logs left by older versions that logged

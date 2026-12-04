@@ -19,9 +19,11 @@
  * impression is reported: nobody is known to have seen a print-mode line, so
  * an advertiser is never charged for one.
  *
- * SESSION. Free mode needs an admitted session (an hour on one model). The
- * claim is kept in `print-session.json` and reused while it is active, so a
- * series of `-p` runs spends one session, not one each. Admission only goes
+ * SESSION. Free mode needs an admitted session (an hour on one model). One
+ * claim per model is kept in `print-session.json` and reused while it is
+ * active, so a series of `-p` runs on a model spends one session, not one
+ * each. `-m <model>` picks the model (any row `models` lists and the viewer
+ * can start); without it, the one Freebuff would pick. Admission only goes
  * ahead when it spends nothing the user would be asked about in the TUI.
  */
 import fs from 'fs'
@@ -40,6 +42,7 @@ import {
   getSelectedFreebuffReasoningEffort,
   useFreebuffModelStore,
 } from './state/freebuff-model-store'
+import { getFreebuffModelDirectory } from './state/freebuff-catalog-store'
 import { getAuthToken } from './utils/auth'
 import { getCodebuffClient } from './utils/codebuff-client'
 import { getConfigDir } from './utils/config-dir'
@@ -64,53 +67,97 @@ import {
   formatAdvertLine,
   type PrintAdvert,
 } from './utils/print-advert'
+import { findPrintModel, printModelRows, type PrintModelRow } from './utils/print-models'
 import { formatToolCall, formatToolResult } from './utils/print-tools'
 
 const AD_WAIT_MS = 8_000
 
 const sessionFile = () => path.join(getConfigDir(), 'print-session.json')
 
-function readSavedClaim(): string | undefined {
+/** Saved claims, one per model: `{ claims: { [model]: instanceId } }`. The
+ *  first release saved one `{ instanceId, model }`; it reads as one claim. */
+function readSavedClaims(): Record<string, string> {
   try {
     const saved = JSON.parse(fs.readFileSync(sessionFile(), 'utf8'))
-    return typeof saved?.instanceId === 'string' ? saved.instanceId : undefined
+    if (saved?.claims && typeof saved.claims === 'object') return saved.claims
+    return typeof saved?.instanceId === 'string' && typeof saved?.model === 'string'
+      ? { [saved.model]: saved.instanceId }
+      : {}
   } catch {
-    return undefined
+    return {}
   }
 }
 
-/** The instance id of an active session, admitting one if needed. Throws a user-facing message. */
-async function admitSession(token: string): Promise<string> {
-  const saved = readSavedClaim()
-  const instanceId = saved ?? newFreebuffCliInstanceId()
-  let session = await callFreebuffSession('GET', token, {
-    instanceId,
+function saveClaim(model: string, instanceId: string): void {
+  const claims = { ...readSavedClaims(), [model]: instanceId }
+  fs.writeFileSync(sessionFile(), JSON.stringify({ claims }), { mode: 0o600 })
+}
+
+/** The viewer's picker rows, read-only, from one session GET. */
+async function readModels(token: string): Promise<{
+  rows: PrintModelRow[]
+  session: Awaited<ReturnType<typeof callFreebuffSession>>
+}> {
+  const session = await callFreebuffSession('GET', token, {
+    instanceId: newFreebuffCliInstanceId(),
     multiSession: true,
   })
-  if (session.status === 'active' && session.instanceId === instanceId) {
-    useFreebuffModelStore.getState().setSelectedModel(session.model)
-    return instanceId
-  }
   if (session.status === 'banned' || session.status === 'country_blocked') {
     throw new Error(freebuffAdmissionNotice(session) ?? session.status)
   }
-
+  const directory = getFreebuffModelDirectory()
   const { hasExplicitPick, selectedModel } = useFreebuffModelStore.getState()
-  const model = resolveFreebuffModelPickForSession(
+  const def = resolveFreebuffModelPickForSession(
     hasExplicitPick ? selectedModel : freebuffDefaultModelForSession(session),
     session,
   )
-  const intent = freebucksRowIntent(freebucksOf(session), model, undefined)
+  return { rows: printModelRows(directory, session, def), session }
+}
+
+/**
+ * The instance id of an active session on `want` (or the default model),
+ * admitting one if needed. Throws a user-facing message.
+ *
+ * ponytail: one claim per model, each a session hour of its own; a switch
+ * never ends the other model's session, the TUI's "end it?" question has no
+ * one to ask here.
+ */
+async function admitSession(token: string, want?: string): Promise<string> {
+  const { rows, session: probe } = await readModels(token)
+  let model = rows.find((r) => r.default)?.id
+  if (want !== undefined) {
+    const row = findPrintModel(rows, want)
+    if (!row) {
+      throw new Error(
+        `No Freebuff model "${want}". The models are: ${rows.map((r) => r.id).join(', ')} (see \`models\`).`,
+      )
+    }
+    if (row.locked) throw new Error(`${row.name} needs a paid Freebuff plan.`)
+    model = row.id
+  }
+  if (!model) throw new Error('Freebuff offered no model to run on.')
+
+  const saved = readSavedClaims()[model]
+  if (saved) {
+    const session = await callFreebuffSession('GET', token, {
+      instanceId: saved,
+      multiSession: true,
+    })
+    if (session.status === 'active' && session.instanceId === saved && session.model === model) {
+      useFreebuffModelStore.getState().setSelectedModel(session.model)
+      return saved
+    }
+  }
+  const intent = freebucksRowIntent(freebucksOf(probe), model, undefined)
   if (intent.kind !== 'allow') {
     throw new Error(
       `Starting a session on ${model} would spend hours from your balance or needs a plan. ` +
-        'Print mode never spends without asking: start it once in the interactive freebuff, or pick a free model there.',
+        'Print mode never spends without asking: start it once in the interactive freebuff, or pick a free model (`models` lists them).',
     )
   }
   // A claim that is no longer active is single-use: admit on a fresh one.
-  const claim = saved ? newFreebuffCliInstanceId() : instanceId
-  session = await callFreebuffSession('POST', token, {
-    instanceId: claim,
+  const session = await callFreebuffSession('POST', token, {
+    instanceId: newFreebuffCliInstanceId(),
     multiSession: true,
     model,
   })
@@ -120,14 +167,33 @@ async function admitSession(token: string): Promise<string> {
         `Freebuff did not start a session (${session.status}).`,
     )
   }
-  fs.writeFileSync(
-    sessionFile(),
-    JSON.stringify({ instanceId: session.instanceId, model: session.model }),
-    { mode: 0o600 },
-  )
+  saveClaim(model, session.instanceId)
   useFreebuffModelStore.getState().setSelectedModel(session.model)
   return session.instanceId
 }
+
+/** `freebuff-pow models`: one JSON object per line (utils/print-models.ts). */
+export async function runPrintModels(): Promise<number> {
+  const token = getAuthToken()
+  if (!token) {
+    process.stderr.write(`${NOT_LOGGED_IN}\n`)
+    return 1
+  }
+  try {
+    startFreebuffModelCatalog(token)
+    await freebuffModelCatalogInitialLoad()
+    const { rows } = await readModels(token)
+    for (const row of rows) process.stdout.write(`${JSON.stringify(row)}\n`)
+    return 0
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+    return 1
+  }
+}
+
+const NOT_LOGGED_IN =
+  'Not logged in. Run this binary with `login` first (`freebuff-pow login` ' +
+  'when installed by scripts/install-pow.sh), or set CODEBUFF_API_KEY.'
 
 /** The ad the TUI's above-input slot would draw for this prompt, or null. */
 async function fetchAdvert(prompt: string): Promise<PrintAdvert | null> {
@@ -154,7 +220,7 @@ async function fetchAdvert(prompt: string): Promise<PrintAdvert | null> {
   }
 }
 
-export async function runPrintMode(prompt: string): Promise<number> {
+export async function runPrintMode(prompt: string, model?: string): Promise<number> {
   const stdout = createAdvertFirstWriter((text) => process.stdout.write(text))
   const advertLine = fetchAdvert(prompt).then(formatAdvertLine)
   void advertLine.then((line) => stdout.advert(line))
@@ -165,18 +231,13 @@ export async function runPrintMode(prompt: string): Promise<number> {
   }
 
   const token = getAuthToken()
-  if (!token) {
-    return fail(
-      'Not logged in. Run this binary with `login` first (`freebuff-pow login` ' +
-        'when installed by scripts/install-pow.sh), or set CODEBUFF_API_KEY.',
-    )
-  }
+  if (!token) return fail(NOT_LOGGED_IN)
 
   let instanceId: string
   try {
     startFreebuffModelCatalog(token)
     await freebuffModelCatalogInitialLoad()
-    instanceId = await admitSession(token)
+    instanceId = await admitSession(token, model)
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }

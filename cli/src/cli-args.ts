@@ -23,6 +23,8 @@ export type ParsedArgs = {
    * the answer on stdout and exit. Fully permissive (see print-mode.ts).
    */
   printPrompt?: string
+  /** Freebuff `-m/--model <id>`: the model `-p` runs on (see `models`). */
+  printModel?: string
 }
 
 export function loadPackageVersion(): string {
@@ -79,8 +81,13 @@ export function parseArgs({
           'blocked files, and .agents files load as with --trust-agents. ' +
           'The first output line is the advert: [Advert: ...]',
       )
+      .option(
+        '-m, --model <id>',
+        'With -p: the model to run on, by id or name as `models` lists them ' +
+          '(default: the one Freebuff would pick)',
+      )
       .addArgument(
-        new Argument('[command]', 'Command to run: login, doctor, or /import to review your local setup').choices(['login', 'doctor', '/import']),
+        new Argument('[command]', 'Command to run: login, doctor, models (list the models as JSON lines), or /import to review your local setup').choices(['login', 'doctor', 'models', '/import']),
       )
       .helpOption('-h, --help', 'Show this help message')
   } else {
@@ -155,6 +162,9 @@ export function parseArgs({
     trustAgents: Boolean(options.trustAgents),
     ...(isFreebuff && typeof options.print === 'string'
       ? { printPrompt: options.print }
+      : {}),
+    ...(isFreebuff && typeof options.model === 'string'
+      ? { printModel: options.model }
       : {}),
   }
 }
