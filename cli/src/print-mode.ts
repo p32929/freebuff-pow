@@ -148,11 +148,20 @@ async function admitSession(token: string, want?: string): Promise<string> {
       return saved
     }
   }
+  // Print mode asks nothing: what the TUI would put to you as a question
+  // (spend hours, or the earned balance) it takes as yes, as the full
+  // permission it runs with does for tools. Only what cannot start at all
+  // (a plan it needs, a balance too low) is refused. Said on stderr, so the
+  // reply on stdout stays the answer.
   const intent = freebucksRowIntent(freebucksOf(probe), model, undefined)
-  if (intent.kind !== 'allow') {
+  if (intent.kind === 'paywall') {
     throw new Error(
-      `Starting a session on ${model} would spend hours from your balance or needs a plan. ` +
-        'Print mode never spends without asking: start it once in the interactive freebuff, or pick a free model (`models` lists them).',
+      `${model} cannot start: it needs a paid Freebuff plan or more hours than are left. Pick another model (\`models\` lists them).`,
+    )
+  }
+  if (intent.kind === 'confirm' && intent.price !== undefined) {
+    process.stderr.write(
+      `Starting ${model}: ${intent.price} hour(s) from your Freebuff allowance${intent.walletSpend ? `, ${intent.walletSpend} from your balance` : ''}.\n`,
     )
   }
   // A claim that is no longer active is single-use: admit on a fresh one.
