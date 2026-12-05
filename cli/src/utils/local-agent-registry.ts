@@ -6,6 +6,7 @@ import {
   getDefaultAgentDirs,
   loadLocalAgents as sdkLoadLocalAgents,
   loadMCPConfigSync,
+  mcpFileSchema,
   setLocalMcpCredentialResolver,
 } from '@codebuff/sdk'
 
@@ -104,6 +105,25 @@ export async function initializeAgentRegistry({
     logger.warn({ error }, 'Failed to load MCP config from .agents directories')
     mcpServersCache = {}
   }
+}
+
+/**
+ * `-p --mcp-config <file>`: the servers of this Claude Code format file replace
+ * the ones from mcp.json for the run (the flag is the approval). A file that
+ * cannot be used warns once on stderr and leaves the run with no MCP servers.
+ * Returns the servers it set.
+ */
+export function applyMcpConfigFile(file: string): string[] {
+  try {
+    const parsed = mcpFileSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
+    mcpServersCache = parsed.mcpServers
+  } catch (error) {
+    mcpServersCache = {}
+    process.stderr.write(
+      `mcp: cannot use ${file}: ${error instanceof Error ? error.message.replace(/\s+/g, ' ') : String(error)}\n`,
+    )
+  }
+  return Object.keys(mcpServersCache)
 }
 
 /**

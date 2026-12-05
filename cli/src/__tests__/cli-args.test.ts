@@ -230,6 +230,11 @@ describe('Freebuff -p/--print', () => {
     expect(parse(['models']).command).toBe('models')
   })
 
+  test('--mcp-config names the MCP servers file for -p', () => {
+    expect(parse(['-p', 'hi', '--mcp-config', '/tmp/m.json']).mcpConfigPath).toBe('/tmp/m.json')
+    expect(parse(['-p', 'hi']).mcpConfigPath).toBeUndefined()
+  })
+
   test('no -p leaves the interactive TUI path untouched', () => {
     expect(parse([]).printPrompt).toBeUndefined()
     expect(parse(['login']).printPrompt).toBeUndefined()

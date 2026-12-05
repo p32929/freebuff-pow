@@ -66,7 +66,10 @@ import {
   findEmbeddedRenderLibrary,
   sweepLeakedRenderLibraryCopies,
 } from './utils/opentui-native-library'
-import { initializeAgentRegistry } from './utils/local-agent-registry'
+import {
+  initializeAgentRegistry,
+  applyMcpConfigFile,
+} from './utils/local-agent-registry'
 import { trimOversizedChatLogs } from './utils/chat-history'
 import { clearLogFile, logger } from './utils/logger'
 import { drainClientLogs } from './utils/log-shipper'
@@ -390,6 +393,7 @@ async function main(): Promise<void> {
     trustAgents,
     printPrompt,
     printModel,
+    mcpConfigPath,
   } = parseArgs()
 
   // The agent registry/build may repaint before the renderer (non-TTY, trust
@@ -503,6 +507,7 @@ async function main(): Promise<void> {
     }
     await initializeAgentRegistry({ agentDirs })
   }
+  if (printPrompt !== undefined && mcpConfigPath) applyMcpConfigFile(mcpConfigPath)
 
   // Initialize skill registry (loads skills from .agents/skills)
   await initializeSkillRegistry()

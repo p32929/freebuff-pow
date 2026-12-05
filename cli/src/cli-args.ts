@@ -25,6 +25,8 @@ export type ParsedArgs = {
   printPrompt?: string
   /** Freebuff `-m/--model <id>`: the model `-p` runs on (see `models`). */
   printModel?: string
+  /** Freebuff `-p --mcp-config <file>`: the MCP servers (Claude Code mcp.json format) for that run. */
+  mcpConfigPath?: string
 }
 
 export function loadPackageVersion(): string {
@@ -85,6 +87,11 @@ export function parseArgs({
         '-m, --model <id>',
         'With -p: the model to run on, by id or name as `models` lists them ' +
           '(default: the one Freebuff would pick)',
+      )
+      .option(
+        '--mcp-config <file>',
+        'With -p: start exactly the MCP servers in this Claude Code format JSON ' +
+          'file ({"mcpServers": {...}}, stdio and http) for this run',
       )
       .addArgument(
         new Argument('[command]', 'Command to run: login, doctor, models (list the models as JSON lines), or /import to review your local setup').choices(['login', 'doctor', 'models', '/import']),
@@ -165,6 +172,9 @@ export function parseArgs({
       : {}),
     ...(isFreebuff && typeof options.model === 'string'
       ? { printModel: options.model }
+      : {}),
+    ...(isFreebuff && typeof options.mcpConfig === 'string'
+      ? { mcpConfigPath: options.mcpConfig }
       : {}),
   }
 }

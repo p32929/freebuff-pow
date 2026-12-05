@@ -52,6 +52,8 @@ freebuff-pow -m "Solar Pro 4" -p "Reply with just: OK"
 
 `models` prints each picker row as `{"id","name","tagline","hours","locked","startable","default",...}`: `hours` is how many hours of balance an hour on it uses (0 for the free experimental models, null when unpriced), `locked` means it needs a paid plan, `startable` that it can start right now without spending anything the interactive app would ask about, and `default` marks the one `-p` runs without `-m`. `-p` never asks: it starts any model that is not locked and has the hours, spending them as the interactive app would after a yes (said on stderr, never in the reply); only a model that cannot start is refused. `-m` takes the `id` or the `name`. Each model keeps its own session hour across `-p` runs.
 
+`--mcp-config <file>` gives one `-p` run MCP servers: `freebuff-pow -p "<prompt>" --mcp-config servers.json`. The file is Claude Code format: `{"mcpServers": {"name": {"command": "...", "args": [], "env": {}}}}` for stdio, or `{"type": "http", "url": "...", "headers": {}}` for http (both work). Exactly those servers replace any from `mcp.json` for that run, nothing is asked, and each call prints as a tool line like the others. A file that cannot be read or fails validation prints one `mcp:` line on stderr and the run goes on without MCP.
+
 Then describe what you want. Freebuff finds the relevant files, makes changes, and runs the checks that matter for your project.
 
 ## Models
