@@ -165,11 +165,31 @@ async function admitSession(token: string, want?: string): Promise<string> {
     )
   }
   // A claim that is no longer active is single-use: admit on a fresh one.
-  const session = await callFreebuffSession('POST', token, {
-    instanceId: newFreebuffCliInstanceId(),
+  const instanceId = newFreebuffCliInstanceId()
+  let session = await callFreebuffSession('POST', token, {
+    instanceId,
     multiSession: true,
     model,
   })
+  // Another session holds the account's slot (limited access allows one
+  // across CLI and Desktop; a run on another model keeps its own): the TUI
+  // asks "Take over?", and print mode asks nothing, so it takes over, once.
+  if (
+    (session.status === 'purchase_capacity' ||
+      session.status === 'purchase_in_use' ||
+      session.status === 'premium_slot_taken') &&
+    session.currentInstanceId
+  ) {
+    process.stderr.write(
+      `Took over the other Freebuff session (${session.status}) to run ${model} here.\n`,
+    )
+    session = await callFreebuffSession('POST', token, {
+      instanceId,
+      multiSession: true,
+      model,
+      takeoverInstanceId: session.currentInstanceId,
+    })
+  }
   if (session.status !== 'active') {
     throw new Error(
       freebuffAdmissionNotice(session) ??
